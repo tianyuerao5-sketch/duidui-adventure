@@ -1,0 +1,51 @@
+name: Publish game and Xinhua updates
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 0 * * *" # 08:00 Asia/Shanghai
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: Refresh Xinhua directory
+        env:
+          PREVIOUS: ${{ steps.pages.outputs.base_url }}
+        continue-on-error: ${{ github.event_name != 'schedule' }}
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install --with-deps chromium
+          node tools/update.cjs
+      - name: Package only public files
+        run: |
+          mkdir -p _site
+          if test -f content.js; then
+            node 验证规则.cjs
+            node 配音工具.cjs
+            node tools/site.cjs
+          else
+            cp index.html research.json _site/
+          fi
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
