@@ -43,6 +43,7 @@ jobs:
             node tools/site.cjs
           else
             cp index.html research.json _site/
+            cp -R media _site/
           fi
       - uses: actions/upload-pages-artifact@v4
         with:
