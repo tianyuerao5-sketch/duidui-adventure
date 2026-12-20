@@ -3,8 +3,8 @@
 const fs=require('node:fs'),{execFileSync}=require('node:child_process');
 const valid=u=>/^https:\/\/(www|sc)\.news\.cn\/(?:[\w-]+\/)*20\d{6}\/[a-f0-9]{32}\/c\.html$/.test(u);
 const clean=t=>t.replace(/<[^>]*>/g,'').replace(/&nbsp;|\s+/g,' ').replace(/&amp;/g,'&').trim();
-const key=s=>s.replace(/^(秀我中国|国宝画重点)[丨｜]/,'').replace(/[\s“”‘’：丨｜，。？！、]/g,'');
-const related=s=>s.includes('三星堆')&&/青铜|文物|遗址|考古|修复|古蜀|发掘|出土|研究|祭祀|金面|发现|文明|保护|拼对|神树|玉器|科技/.test(s);
+const key=s=>/三星堆.*金沙遗址.*(国博|中国国家博物馆)/.test(s)?'国博双星展':s.replace(/^(秀我中国|国宝画重点)[丨｜]/,'').replace(/[\s“”‘’：丨｜，。？！、]/g,'');
+const related=s=>['镜观·回响丨用匠心修复时光','让“文明印记”焕发新活力 四川推动考古事业高质量发展','国宝画重点丨原来三星堆是彩色的'].includes(s)||!/(文创潮玩|文旅新活力)/.test(s)&&s.includes('三星堆')&&/青铜|文物|遗址|考古|修复|古蜀|发掘|出土|研究|祭祀|金面|发现|文明|保护|拼对|神树|玉器|科技/.test(s);
 function get(u){
  return execFileSync('curl',['-fsS','--proto','=https','--max-time','15','--retry','1',u],{encoding:'utf8',maxBuffer:8e6})
 }
@@ -12,8 +12,8 @@ function parse(url,s){
  const title=clean(s.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]||'').replace(/\s*[-_]新华网.*$/,'');
  const date=s.match(/name="publishdate"\s+content="([\d-]+)"/i)?.[1];
  const time=s.match(/\b\d\d:\d\d:\d\d\b/)?.[0];
- const source=s.match(/来源[：:]\s*([^<\s]+)/)?.[1];
- if(!valid(url)||!date||date<'2026-01-01'||!url.includes('/'+date.replaceAll('-','')+'/')||!related(title)||title.length>130||!['新华社','新华网','三星堆博物馆'].includes(source))return;
+ const source=s.match(/来源[：:]\s*(?:<a[^>]*>)?([^<\s]+)/)?.[1];
+ if(!valid(url)||!date||date<'2025-07-01'||!url.includes('/'+date.replaceAll('-','')+'/')||!related(title)||title.length>130||!['新华社','新华网','三星堆博物馆'].includes(source))return;
  return {title,date,time:time||'',source,url};
 }
 async function search(links){
@@ -33,7 +33,7 @@ async function search(links){
 async function main(){
  const db='research.json',items=[],links=new Set(),methods=[];
  function add(o){
-  if(o&&valid(o.url)&&related(o.title)&&o.date>='2026-01-01'&&!items.some(x=>x.url===o.url||key(x.title)===key(o.title)))items.push(o)
+  if(o&&valid(o.url)&&related(o.title)&&o.date>='2025-07-01'&&!items.some(x=>x.url===o.url||key(x.title)===key(o.title)))items.push(o)
  }
  if(fs.existsSync(db))for(const row of JSON.parse(fs.readFileSync(db)).items)add(row);
  if(process.env.PREVIOUS&&/^https:\/\/[\w.-]+\.github\.io\//.test(process.env.PREVIOUS)){
@@ -57,7 +57,7 @@ async function main(){
   }
  }
  if(!methods.length)throw Error('No channels reachable, keeping previous listing');
- for(const url of [...links].slice(0,35)){
+ for(const url of [...links].slice(0,process.argv.includes("--seed")?Infinity:35)){
   if(items.some(o=>o.url===url))continue;
   try{add(parse(url,get(url)))}catch(e){console.warn(e.message.slice(0,120))}
  }
